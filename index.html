@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Новогодний Ивент</title> <script>
-  document.write('<script src="https://telegram.org' + '/js/telegram-web-app.js"><\/script>');
-</script>
-
+  <title>Новогодний Ивент</title>
+  <script>
+    document.write('<script src="https://telegram.org' + '/js/telegram-web-app.js"><\/script>');
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
     body {
@@ -43,19 +43,6 @@
       font-size: 20px; font-weight: 900; box-shadow: 0 6px 25px rgba(255, 159, 10, 0.45); cursor: pointer;
     }
     .hit-btn:active { transform: scale(0.96); }
-    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: flex-end; z-index: 100; }
-    .modal-overlay.open { display: flex; }
-    .modal-sheet {
-      width: 100%; background: #1c1c1e; border-radius: 24px 24px 0 0;
-      padding: 24px 20px 32px; text-align: center; position: relative; animation: slideUp 0.25s ease-out;
-    }
-    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-    .close-modal { position: absolute; top: 16px; left: 16px; width: 32px; height: 32px; border-radius: 50%; background: #2c2c2e; border: none; color: #fff; font-size: 16px; }
-    .modal-icon { font-size: 64px; margin-bottom: 10px; }
-    .modal-title { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
-    .modal-desc { font-size: 14px; color: #a1a1aa; margin-bottom: 20px; line-height: 1.4; }
-    .pay-btn { width: 100%; padding: 16px; border-radius: 14px; border: none; background: #0a84ff; color: #fff; font-size: 17px; font-weight: 700; }
-    .pay-btn:disabled { background: #3a3a3c; color: #8e8e93; }
   </style>
 </head>
 <body>
@@ -83,24 +70,14 @@
 
   <button class="hit-btn" onclick="hitBoss()">★ БЕЙ БОССА! ★</button>
 
-  <div class="modal-overlay" id="boostModal">
-    <div class="modal-sheet">
-      <button class="close-modal" onclick="closeModal()">✕</button>
-      <div class="modal-icon">🎅⭐</div>
-      <div class="modal-title">Мега-удар x5</div>
-      <div class="modal-desc">Усиль урон по боссу в 5 раз навсегда, чтобы забрать долю из фонда быстрее!</div>
-      <button class="pay-btn" id="payBtn" onclick="startStarsPayment()">Активировать за ★ 30</button>
-    </div>
-  </div>
+  <!-- ВСТАВЬТЕ СВОЁ МЕНЮ НИЖЕ -->
 
   <script>
     const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
 
-    // Эту строку заполним после подключения сервера на Render
-  const SERVER_URL = "https://boss-server-v362." + "onrender.com";
-
+    const SERVER_URL = "https://boss-server-v362." + "onrender.com";
 
     let currentHp = 5000, maxHp = 5000, damage = 10, tapsCount = 0;
 
@@ -121,32 +98,26 @@
       setTimeout(() => avatar.classList.remove('hit'), 90);
       if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
       updateUI();
-      if (tapsCount >= 10) { tapsCount = 0; openModal(); }
+
+      if (tapsCount >= 10) {
+        tapsCount = 0;
+        // ЗДЕСЬ МОЖНО ВЫЗВАТЬ ОТКРЫТИЕ ВАШЕГО МЕНЮ
+      }
     }
 
-    function openModal() {
-      const modal = document.getElementById('boostModal');
-      const payBtn = document.getElementById('payBtn');
-      modal.classList.add('open');
-      payBtn.disabled = true;
-      payBtn.innerText = "Подождите...";
-      setTimeout(() => { payBtn.disabled = false; payBtn.innerText = "Активировать за ★ 30"; }, 1);
-    }
-
-    function closeModal() { document.getElementById('boostModal').classList.remove('open'); }
-
-    async function startStarsPayment() {
+    async function startStarsPayment(starsAmount = 30) {
       try {
         const res = await fetch(SERVER_URL + '/create-invoice', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ stars: 30 })
+          body: JSON.stringify({ stars: starsAmount })
         });
         const data = await res.json();
         if (data.ok) {
           tg.openInvoice(data.result, (status) => {
             if (status === 'paid') {
-              damage *= 5; updateUI(); closeModal();
+              damage *= 5;
+              updateUI();
               tg.showAlert('Буст активирован! Теперь ваш урон x5.');
             }
           });
@@ -157,6 +128,7 @@
         tg.showAlert('Сервер ещё не подключён или просыпается');
       }
     }
+
     updateUI();
   </script>
 </body>
