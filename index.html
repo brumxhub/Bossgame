@@ -1,0 +1,198 @@
+import urllib.request
+import json
+from flask import Flask, request, jsonify
+
+app = Flask(__name__)
+
+# Вставьте токен от @BotFather внутрь кавычек
+BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_ТОКЕН"
+TG_API = "https://telegram.org" + BOT_TOKEN
+
+HTML_GAME = """
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Новогодний Ивент</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at 50% 30%, #1a3a6c, #081226 85%);
+      color: #fff; height: 100vh; display: flex; flex-direction: column;
+      justify-content: space-between; padding: 14px 16px 24px; overflow: hidden;
+    }
+    .top-badges { display: flex; gap: 10px; }
+    .badge {
+      flex: 1; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px; padding: 10px 14px; font-size: 13px; font-weight: 700;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .badge.gold { border-color: rgba(255, 214, 10, 0.5); color: #ffd60a; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #30d158; flex-shrink: 0; }
+    .boss-panel {
+      background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px; padding: 12px 14px; margin-top: 10px;
+    }
+    .boss-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+    .boss-tag { background: #ff3b30; padding: 2px 8px; border-radius: 6px; font-size: 11px; margin-right: 6px; }
+    .hp-bar-bg { width: 100%; height: 14px; background: #1c1c1e; border-radius: 8px; overflow: hidden; }
+    .hp-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2d55, #ff3b30); transition: width 0.15s ease; }
+    .arena { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .boss-avatar { font-size: 130px; filter: drop-shadow(0 0 30px rgba(255, 214, 10, 0.6)); transition: transform 0.08s ease; cursor: pointer; }
+    .boss-avatar.hit { transform: scale(0.9) rotate(-4deg); }
+    .arena-text { text-align: center; margin-top: 16px; }
+    .arena-text h2 { font-size: 20px; font-weight: 800; }
+    .arena-text p { font-size: 13px; color: #d1d5db; margin-top: 4px; }
+    .hit-btn {
+      width: 100%; padding: 18px; border-radius: 18px; border: 2px solid #ffe57f;
+      background: linear-gradient(180deg, #ffd60a, #ff9f0a); color: #1c1c1e;
+      font-size: 20px; font-weight: 900; box-shadow: 0 6px 25px rgba(255, 159, 10, 0.45); cursor: pointer;
+    }
+    .hit-btn:active { transform: scale(0.96); }
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: none; align-items: flex-end; z-index: 100; }
+    .modal-overlay.open { display: flex; }
+    .modal-sheet {
+      width: 100%; background: #1c1c1e; border-radius: 24px 24px 0 0;
+      padding: 24px 20px 32px; text-align: center; position: relative; animation: slideUp 0.25s ease-out;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    .close-modal { position: absolute; top: 16px; left: 16px; width: 32px; height: 32px; border-radius: 50%; background: #2c2c2e; border: none; color: #fff; font-size: 16px; }
+    .modal-icon { font-size: 64px; margin-bottom: 10px; }
+    .modal-title { font-size: 22px; font-weight: 800; margin-bottom: 8px; }
+    .modal-desc { font-size: 14px; color: #a1a1aa; margin-bottom: 20px; line-height: 1.4; }
+    .pay-btn { width: 100%; padding: 16px; border-radius: 14px; border: none; background: #0a84ff; color: #fff; font-size: 17px; font-weight: 700; }
+    .pay-btn:disabled { background: #3a3a3c; color: #8e8e93; }
+  </style>
+</head>
+<body>
+  <div>
+    <div class="top-badges">
+      <div class="badge"><span class="dot"></span>НОВОГОДНИЙ ИВЕНТ</div>
+      <div class="badge gold">ФОНД: 5 000 ⭐</div>
+    </div>
+    <div class="boss-panel">
+      <div class="boss-info">
+        <div><span class="boss-tag">BOSS</span><span id="hpPercent">100%</span></div>
+        <div><span id="hpCurrent">5 000</span> / 5 000</div>
+      </div>
+      <div class="hp-bar-bg"><div class="hp-bar-fill" id="hpBar"></div></div>
+    </div>
+  </div>
+
+  <div class="arena">
+    <div class="boss-avatar" id="bossAvatar" onclick="hitBoss()">🌟</div>
+    <div class="arena-text">
+      <h2>Бей босса и получай звёзды! ⭐</h2>
+      <p>Каждый удар приближает к награде (Урон: <span id="dmgLabel">10</span>)</p>
+    </div>
+  </div>
+
+  <button class="hit-btn" onclick="hitBoss()">★ БЕЙ БОССА! ★</button>
+
+  <div class="modal-overlay" id="boostModal">
+    <div class="modal-sheet">
+      <button class="close-modal" onclick="closeModal()">✕</button>
+      <div class="modal-icon">🎅⭐</div>
+      <div class="modal-title">Мега-удар x5</div>
+      <div class="modal-desc">Усиль урон по боссу в 5 раз навсегда, чтобы забрать долю из фонда быстрее!</div>
+      <button class="pay-btn" id="payBtn" onclick="startStarsPayment()">Активировать за ★ 30</button>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    let currentHp = 5000, maxHp = 5000, damage = 10, tapsCount = 0;
+
+    function updateUI() {
+      const pct = Math.max(0, Math.round((currentHp / maxHp) * 100));
+      document.getElementById('hpPercent').innerText = pct + '%';
+      document.getElementById('hpCurrent').innerText = currentHp.toLocaleString('ru-RU');
+      document.getElementById('hpBar').style.width = pct + '%';
+      document.getElementById('dmgLabel').innerText = damage;
+    }
+
+    function hitBoss() {
+      if (currentHp <= 0) return;
+      currentHp = Math.max(0, currentHp - damage);
+      tapsCount++;
+      const avatar = document.getElementById('bossAvatar');
+      avatar.classList.add('hit');
+      setTimeout(() => avatar.classList.remove('hit'), 90);
+      if (tg.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
+      updateUI();
+      if (tapsCount >= 10) { tapsCount = 0; openModal(); }
+    }
+
+    function openModal() {
+      const modal = document.getElementById('boostModal');
+      const payBtn = document.getElementById('payBtn');
+      modal.classList.add('open');
+      payBtn.disabled = true;
+      payBtn.innerText = "Подождите...";
+      setTimeout(() => { payBtn.disabled = false; payBtn.innerText = "Активировать за ★ 30"; }, 1500);
+    }
+
+    function closeModal() { document.getElementById('boostModal').classList.remove('open'); }
+
+    async function startStarsPayment() {
+      const res = await fetch('/create-invoice', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ stars: 30 })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        tg.openInvoice(data.result, (status) => {
+          if (status === 'paid') {
+            damage *= 5; updateUI(); closeModal();
+            tg.showAlert('Буст активирован! Теперь ваш урон x5.');
+          }
+        });
+      } else {
+        tg.showAlert('Ошибка: проверьте токен бота в файле flask_app.py');
+      }
+    }
+    updateUI();
+  </script>
+</body>
+</html>
+"""
+
+def send_tg(method, payload):
+    req = urllib.request.Request(
+        TG_API + "/" + method,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"}
+    )
+    with urllib.request.urlopen(req) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+@app.route("/")
+def serve_game():
+    return HTML_GAME
+
+@app.route("/create-invoice", methods=["POST"])
+def create_invoice():
+    data = request.get_json() or {}
+    stars = data.get("stars", 30)
+    return jsonify(send_tg("createInvoiceLink", {
+        "title": "Мега-удар x5",
+        "description": "Увеличивает урон по новогоднему боссу в 5 раз",
+        "payload": "mega_hit_x5",
+        "currency": "XTR",
+        "prices": [{"label": "Мега-удар x5", "amount": stars}]
+    }))
+
+@app.route("/webhook", methods=["POST"])
+def telegram_webhook():
+    update = request.get_json() or {}
+    if "pre_checkout_query" in update:
+        query_id = update["pre_checkout_query"]["id"]
+        send_tg("answerPreCheckoutQuery", {"pre_checkout_query_id": query_id, "ok": True})
+    return jsonify({"ok": True})
