@@ -1,14 +1,3 @@
-import urllib.request
-import json
-from flask import Flask, request, jsonify
-
-app = Flask(__name__)
-
-# Вставьте токен от @BotFather внутрь кавычек
-BOT_TOKEN = "ВСТАВЬТЕ_СЮДА_ТОКЕН"
-TG_API = "https://telegram.org" + BOT_TOKEN
-
-HTML_GAME = """
 <!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -107,6 +96,9 @@ HTML_GAME = """
     tg.ready();
     tg.expand();
 
+    // Эту строку заполним после подключения сервера на Render
+    const SERVER_URL = "https://onrender.com";
+
     let currentHp = 5000, maxHp = 5000, damage = 10, tapsCount = 0;
 
     function updateUI() {
@@ -141,58 +133,28 @@ HTML_GAME = """
     function closeModal() { document.getElementById('boostModal').classList.remove('open'); }
 
     async function startStarsPayment() {
-      const res = await fetch('/create-invoice', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ stars: 30 })
-      });
-      const data = await res.json();
-      if (data.ok) {
-        tg.openInvoice(data.result, (status) => {
-          if (status === 'paid') {
-            damage *= 5; updateUI(); closeModal();
-            tg.showAlert('Буст активирован! Теперь ваш урон x5.');
-          }
+      try {
+        const res = await fetch(SERVER_URL + '/create-invoice', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ stars: 30 })
         });
-      } else {
-        tg.showAlert('Ошибка: проверьте токен бота в файле flask_app.py');
+        const data = await res.json();
+        if (data.ok) {
+          tg.openInvoice(data.result, (status) => {
+            if (status === 'paid') {
+              damage *= 5; updateUI(); closeModal();
+              tg.showAlert('Буст активирован! Теперь ваш урон x5.');
+            }
+          });
+        } else {
+          tg.showAlert('Ошибка: проверьте токен бота на сервере');
+        }
+      } catch (e) {
+        tg.showAlert('Сервер ещё не подключён или просыпается');
       }
     }
     updateUI();
   </script>
 </body>
 </html>
-"""
-
-def send_tg(method, payload):
-    req = urllib.request.Request(
-        TG_API + "/" + method,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"}
-    )
-    with urllib.request.urlopen(req) as resp:
-        return json.loads(resp.read().decode("utf-8"))
-
-@app.route("/")
-def serve_game():
-    return HTML_GAME
-
-@app.route("/create-invoice", methods=["POST"])
-def create_invoice():
-    data = request.get_json() or {}
-    stars = data.get("stars", 30)
-    return jsonify(send_tg("createInvoiceLink", {
-        "title": "Мега-удар x5",
-        "description": "Увеличивает урон по новогоднему боссу в 5 раз",
-        "payload": "mega_hit_x5",
-        "currency": "XTR",
-        "prices": [{"label": "Мега-удар x5", "amount": stars}]
-    }))
-
-@app.route("/webhook", methods=["POST"])
-def telegram_webhook():
-    update = request.get_json() or {}
-    if "pre_checkout_query" in update:
-        query_id = update["pre_checkout_query"]["id"]
-        send_tg("answerPreCheckoutQuery", {"pre_checkout_query_id": query_id, "ok": True})
-    return jsonify({"ok": True})
